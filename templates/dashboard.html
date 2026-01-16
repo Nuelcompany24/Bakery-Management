@@ -1,0 +1,408 @@
+{% extends "base.html" %} {% block title %}Dashboard - Bakery Coordination
+System{% endblock %} {% block content %}
+<div class="dashboard-header">
+  <h1>Welcome, {{ current_user.name }}!</h1>
+  <p class="user-role">Role: {{ current_user.role|title }}</p>
+</div>
+
+{% if user_role == 'worker' %}
+<!-- Worker Dashboard -->
+<div class="dashboard-grid">
+  <div class="dashboard-card">
+    <h2><i class="fas fa-calendar-check"></i> My Booked Shifts</h2>
+    {% if bookings %}
+    <div class="shifts-list">
+      {% for booking in bookings %}
+      <div class="shift-item">
+        <div class="shift-info">
+          <h4>{{ booking.shift.date.strftime('%A, %b %d') }}</h4>
+          <p>
+            {{ booking.shift.start_time.strftime('%I:%M %p') }} - {{
+            booking.shift.end_time.strftime('%I:%M %p') }}
+          </p>
+          <p class="wage">${{ "%.2f"|format(booking.shift.wage) }}/hour</p>
+        </div>
+        <div class="shift-actions">
+          <form
+            action="{{ url_for('cancel_booking', booking_id=booking.id) }}"
+            method="POST"
+            onsubmit="return confirm('Are you sure you want to cancel this booking?');"
+          >
+            <button type="submit" class="btn btn-warning btn-small">
+              <i class="fas fa-times"></i> Cancel
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-calendar-times"></i>
+      <p>No upcoming shifts booked</p>
+      <a href="#available-shifts" class="btn btn-outline"
+        >Browse Available Shifts</a
+      >
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="dashboard-card" id="available-shifts">
+    <h2><i class="fas fa-calendar-plus"></i> Available Shifts</h2>
+    {% if available_shifts %}
+    <div class="shifts-grid compact">
+      {% for shift in available_shifts %}
+      <div class="shift-card small">
+        <div class="shift-header">
+          <h4>{{ shift.date.strftime('%b %d') }}</h4>
+          <span class="badge badge-success"
+            >{{ shift.spots_available() }} spots</span
+          >
+        </div>
+        <div class="shift-details">
+          <p>
+            {{ shift.start_time.strftime('%I:%M %p') }} - {{
+            shift.end_time.strftime('%I:%M %p') }}
+          </p>
+          <p class="wage">${{ "%.2f"|format(shift.wage) }}/hr</p>
+        </div>
+        {% if shift.is_bookable() and shift.spots_available() > 0 %}
+        <form
+          action="{{ url_for('book_shift', shift_id=shift.id) }}"
+          method="POST"
+        >
+          <button type="submit" class="btn btn-primary btn-small btn-block">
+            Book Now
+          </button>
+        </form>
+        {% else %}
+        <button class="btn btn-disabled btn-small btn-block" disabled>
+          {{ 'Fully Booked' if shift.spots_available() <= 0 else 'Booking
+          Closed' }}
+        </button>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-search"></i>
+      <p>No available shifts at the moment</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="dashboard-card">
+    <h2><i class="fas fa-chart-line"></i> My Stats</h2>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-value">{{ bookings|length }}</div>
+        <div class="stat-label">Upcoming Shifts</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">$18-25</div>
+        <div class="stat-label">Hourly Rate Range</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">24h</div>
+        <div class="stat-label">Min. Advance Booking</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">12h</div>
+        <div class="stat-label">Cancellation Window</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif user_role == 'bakery' %}
+<!-- Bakery Personnel Dashboard -->
+<div class="dashboard-grid">
+  <div class="dashboard-card">
+    <h2><i class="fas fa-calendar-alt"></i> Upcoming Shifts</h2>
+    <a
+      href="{{ url_for('post_shift') }}"
+      class="btn btn-primary btn-block"
+      style="margin-bottom: 20px"
+    >
+      <i class="fas fa-plus"></i> Post New Shift
+    </a>
+
+    {% if upcoming_shifts %}
+    <div class="shifts-list">
+      {% for shift in upcoming_shifts %}
+      <div class="shift-item">
+        <div class="shift-info">
+          <h4>{{ shift.date.strftime('%A, %b %d') }}</h4>
+          <p>
+            {{ shift.start_time.strftime('%I:%M %p') }} - {{
+            shift.end_time.strftime('%I:%M %p') }}
+          </p>
+          <p class="shift-status">
+            <span
+              class="badge badge-{{ 'success' if shift.status == 'open' else 'warning' if shift.status == 'filled' else 'danger' }}"
+            >
+              {{ shift.status|title }}
+            </span>
+            {{ shift.workers_booked }}/{{ shift.workers_needed }} workers
+          </p>
+        </div>
+        <div class="shift-actions">
+          {% if shift.status == 'open' %}
+          <form
+            action="{{ url_for('cancel_shift', shift_id=shift.id) }}"
+            method="POST"
+            onsubmit="return confirm('Are you sure you want to cancel this shift?');"
+          >
+            <button type="submit" class="btn btn-warning btn-small">
+              <i class="fas fa-times"></i> Cancel
+            </button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <a href="{{ url_for('bakery_shifts') }}" class="btn btn-outline btn-block">
+      View All Shifts
+    </a>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-calendar-plus"></i>
+      <p>No shifts posted yet</p>
+      <a href="{{ url_for('post_shift') }}" class="btn btn-primary"
+        >Post Your First Shift</a
+      >
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="dashboard-card">
+    <h2><i class="fas fa-clipboard-list"></i> Recent Supply Requests</h2>
+    <a
+      href="{{ url_for('new_supply_request') }}"
+      class="btn btn-primary btn-block"
+      style="margin-bottom: 20px"
+    >
+      <i class="fas fa-plus"></i> New Supply Request
+    </a>
+
+    {% if supply_requests %}
+    <div class="requests-list">
+      {% for request in supply_requests %}
+      <div class="request-item">
+        <div class="request-header">
+          <h4>{{ request.request_number }}</h4>
+          <span
+            class="badge badge-{{ 
+                                'info' if request.status == 'pending' 
+                                else 'warning' if request.status == 'ordered' 
+                                else 'success' if request.status == 'fulfilled' 
+                                else 'danger' 
+                            }}"
+          >
+            {{ request.status|title }}
+          </span>
+        </div>
+        <p>Needed by: {{ request.date_needed.strftime('%b %d, %Y') }}</p>
+        <p>
+          Priority:
+          <span class="priority-{{ request.priority }}">
+            {{ request.priority|title }}
+          </span>
+        </p>
+      </div>
+      {% endfor %}
+    </div>
+    <a
+      href="{{ url_for('bakery_supply_requests') }}"
+      class="btn btn-outline btn-block"
+    >
+      View All Requests
+    </a>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-box-open"></i>
+      <p>No supply requests yet</p>
+      <a href="{{ url_for('new_supply_request') }}" class="btn btn-primary"
+        >Create First Request</a
+      >
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="dashboard-card">
+    <h2><i class="fas fa-tachometer-alt"></i> Quick Actions</h2>
+    <div class="quick-actions">
+      <a href="{{ url_for('post_shift') }}" class="quick-action">
+        <i class="fas fa-calendar-plus"></i>
+        <span>Post New Shift</span>
+      </a>
+      <a href="{{ url_for('new_supply_request') }}" class="quick-action">
+        <i class="fas fa-box-open"></i>
+        <span>Request Supplies</span>
+      </a>
+      <a href="{{ url_for('bakery_shifts') }}" class="quick-action">
+        <i class="fas fa-list-alt"></i>
+        <span>View All Shifts</span>
+      </a>
+      <a href="{{ url_for('bakery_supply_requests') }}" class="quick-action">
+        <i class="fas fa-clipboard-check"></i>
+        <span>Manage Requests</span>
+      </a>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-value">
+          {{ upcoming_shifts|length if upcoming_shifts else 0 }}
+        </div>
+        <div class="stat-label">Active Shifts</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">
+          {{ supply_requests|length if supply_requests else 0 }}
+        </div>
+        <div class="stat-label">Total Requests</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% elif user_role == 'supply' %}
+<!-- Supply Officer Dashboard -->
+<div class="dashboard-grid">
+  <div class="dashboard-card">
+    <h2><i class="fas fa-exclamation-circle"></i> Pending Supply Requests</h2>
+    {% if pending_requests %}
+    <div class="requests-list">
+      {% for request in pending_requests %}
+      <div class="request-item detailed">
+        <div class="request-header">
+          <h4>{{ request.request_number }}</h4>
+          <span
+            class="badge badge-{{ 
+                                'danger' if request.priority == 'urgent' 
+                                else 'warning' if request.priority == 'high' 
+                                else 'info' 
+                            }}"
+          >
+            {{ request.priority|title }}
+          </span>
+        </div>
+        <p><strong>Requested by:</strong> {{ request.requester.name }}</p>
+        <p>
+          <strong>Needed by:</strong> {{ request.date_needed.strftime('%b %d,
+          %Y') }}
+        </p>
+        <p><strong>Items:</strong></p>
+        <ul class="items-list">
+          {% for item in request.items %}
+          <li>{{ item.quantity }} {{ item.unit }} {{ item.item_name }}</li>
+          {% endfor %}
+        </ul>
+        <div class="request-actions">
+          <form
+            action="{{ url_for('update_supply_status', request_id=request.id) }}"
+            method="POST"
+            class="inline-form"
+          >
+            <input type="hidden" name="status" value="ordered" />
+            <button type="submit" class="btn btn-warning btn-small">
+              <i class="fas fa-shopping-cart"></i> Mark as Ordered
+            </button>
+          </form>
+          <form
+            action="{{ url_for('update_supply_status', request_id=request.id) }}"
+            method="POST"
+            class="inline-form"
+          >
+            <input type="hidden" name="status" value="fulfilled" />
+            <button type="submit" class="btn btn-success btn-small">
+              <i class="fas fa-check"></i> Mark as Fulfilled
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-check-circle"></i>
+      <p>No pending supply requests</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="dashboard-card">
+    <h2><i class="fas fa-history"></i> Recent Requests</h2>
+    {% if recent_requests %}
+    <div class="requests-list">
+      {% for request in recent_requests %}
+      <div class="request-item">
+        <div class="request-header">
+          <h4>{{ request.request_number }}</h4>
+          <span
+            class="badge badge-{{ 
+                                'info' if request.status == 'pending' 
+                                else 'warning' if request.status == 'ordered' 
+                                else 'success' 
+                            }}"
+          >
+            {{ request.status|title }}
+          </span>
+        </div>
+        <p>
+          {{ request.requester.name }} • {{ request.date_needed.strftime('%b
+          %d') }}
+        </p>
+        <p class="priority-{{ request.priority }}">
+          {{ request.priority|title }} Priority
+        </p>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-box"></i>
+      <p>No recent requests</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="dashboard-card">
+    <h2><i class="fas fa-chart-bar"></i> Supply Statistics</h2>
+    <div class="stats-grid">
+      {% set pending_count = pending_requests|length if pending_requests else 0
+      %} {% set total_count = recent_requests|length if recent_requests else 0
+      %} {% set fulfilled_count = total_count - pending_count %}
+
+      <div class="stat-item">
+        <div class="stat-value">{{ pending_count }}</div>
+        <div class="stat-label">Pending</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">{{ fulfilled_count }}</div>
+        <div class="stat-label">Fulfilled</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">{{ total_count }}</div>
+        <div class="stat-label">Total This Month</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value">24h</div>
+        <div class="stat-label">Avg. Response Time</div>
+      </div>
+    </div>
+
+    <h3 style="margin-top: 30px">Commonly Requested Items</h3>
+    <ul class="common-items">
+      <li><i class="fas fa-wheat"></i> Flour</li>
+      <li><i class="fas fa-cube"></i> Sugar</li>
+      <li><i class="fas fa-egg"></i> Eggs</li>
+      <li><i class="fas fa-box"></i> Packaging Boxes</li>
+      <li><i class="fas fa-wine-bottle"></i> Vanilla Extract</li>
+    </ul>
+  </div>
+</div>
+{% endif %} {% endblock %}

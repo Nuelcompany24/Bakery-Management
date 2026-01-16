@@ -1,0 +1,178 @@
+{% extends "base.html" %} {% block title %}Post New Shift - Bakery Coordination
+System{% endblock %} {% block content %}
+<div class="form-container">
+  <div class="form-card">
+    <div class="form-header">
+      <h1><i class="fas fa-calendar-plus"></i> Post New Shift</h1>
+      <p>Create a new work opportunity for temporary workers</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('post_shift') }}">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="date">Shift Date *</label>
+          <input
+            type="date"
+            id="date"
+            name="date"
+            required
+            min="{{ (date.today() + timedelta(days=1)).isoformat() }}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="start_time">Start Time *</label>
+          <input
+            type="time"
+            id="start_time"
+            name="start_time"
+            required
+            min="04:00"
+            max="22:00"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="end_time">End Time *</label>
+          <input
+            type="time"
+            id="end_time"
+            name="end_time"
+            required
+            min="04:00"
+            max="23:00"
+          />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="workers_needed">Number of Workers Needed *</label>
+          <input
+            type="number"
+            id="workers_needed"
+            name="workers_needed"
+            min="1"
+            max="10"
+            value="1"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="wage">Hourly Wage ($) *</label>
+          <div class="input-with-symbol">
+            <span class="input-symbol">$</span>
+            <input
+              type="number"
+              id="wage"
+              name="wage"
+              min="15"
+              max="50"
+              step="0.5"
+              value="18.50"
+              required
+            />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <div class="form-note">
+          <i class="fas fa-info-circle"></i>
+          <p>
+            Shifts must be posted at least 24 hours in advance. Workers can book
+            until 24 hours before shift start.
+          </p>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('bakery_dashboard') }}" class="btn btn-outline">
+          <i class="fas fa-arrow-left"></i> Cancel
+        </a>
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-paper-plane"></i> Post Shift
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="form-sidebar">
+    <h3><i class="fas fa-lightbulb"></i> Shift Posting Tips</h3>
+
+    <div class="tip-card">
+      <h4><i class="fas fa-clock"></i> Timing</h4>
+      <p>Post shifts at least 2-3 days in advance for better response rates.</p>
+    </div>
+
+    <div class="tip-card">
+      <h4><i class="fas fa-dollar-sign"></i> Competitive Wages</h4>
+      <p>
+        Morning shifts: $18-22/hr<br />
+        Evening shifts: $20-25/hr<br />
+        Weekend shifts: $22-28/hr
+      </p>
+    </div>
+
+    <div class="tip-card">
+      <h4><i class="fas fa-users"></i> Worker Allocation</h4>
+      <p>
+        Typical bakery needs:<br />
+        • 2-3 workers for morning rush (6AM-10AM)<br />
+        • 1-2 workers for evening prep (4PM-8PM)<br />
+        • 1 worker for overnight baking (10PM-4AM)
+      </p>
+    </div>
+
+    <div class="upcoming-shifts">
+      <h4><i class="fas fa-calendar-week"></i> Your Upcoming Shifts</h4>
+      {% if current_user.shifts %} {% set upcoming =
+      current_user.shifts|selectattr('date', 'ge', date.today())|list %} {% if
+      upcoming %} {% for shift in upcoming[:3] %}
+      <div class="shift-preview">
+        <strong>{{ shift.date.strftime('%b %d') }}</strong>
+        <span>{{ shift.start_time.strftime('%I:%M %p') }}</span>
+        <span class="badge badge-success"
+          >{{ shift.workers_booked }}/{{ shift.workers_needed }}</span
+        >
+      </div>
+      {% endfor %} {% else %}
+      <p class="empty-text">No upcoming shifts</p>
+      {% endif %} {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // Set minimum date to tomorrow
+    const dateInput = document.getElementById("date");
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    dateInput.min = tomorrow.toISOString().split("T")[0];
+
+    // Set default date to tomorrow
+    if (!dateInput.value) {
+      dateInput.value = tomorrow.toISOString().split("T")[0];
+    }
+
+    // Validate end time is after start time
+    const startTimeInput = document.getElementById("start_time");
+    const endTimeInput = document.getElementById("end_time");
+
+    function validateTimes() {
+      if (startTimeInput.value && endTimeInput.value) {
+        if (startTimeInput.value >= endTimeInput.value) {
+          endTimeInput.setCustomValidity("End time must be after start time");
+        } else {
+          endTimeInput.setCustomValidity("");
+        }
+      }
+    }
+
+    startTimeInput.addEventListener("change", validateTimes);
+    endTimeInput.addEventListener("change", validateTimes);
+  });
+</script>
+{% endblock %}

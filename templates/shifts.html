@@ -1,0 +1,756 @@
+{% extends "base.html" %} {% block title %}My Shifts - Bakery Coordination
+System{% endblock %} {% block content %}
+<div class="dashboard-header">
+  <h1>My Posted Shifts</h1>
+  <div class="header-actions">
+    <a href="{{ url_for('post_shift') }}" class="btn btn-primary">
+      <i class="fas fa-plus"></i> Post New Shift
+    </a>
+    <a href="{{ url_for('bakery_dashboard') }}" class="btn btn-outline">
+      <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
+  </div>
+</div>
+
+<div class="shifts-management">
+  <!-- Shift Statistics -->
+  <div class="stats-overview">
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-calendar"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{ shifts|length }}</h3>
+        <p>Total Shifts</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-user-check"></i>
+      </div>
+      <div class="stat-content">
+        <h3>
+          {{ shifts|selectattr('status', 'equalto', 'open')|list|length }}
+        </h3>
+        <p>Open Shifts</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-users"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{ shifts|sum(attribute='workers_booked') }}</h3>
+        <p>Total Bookings</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-dollar-sign"></i>
+      </div>
+      <div class="stat-content">
+        <h3>
+          ${{ "%.2f"|format(shifts|sum(attribute='wage') *
+          shifts|sum(attribute='workers_needed')) }}
+        </h3>
+        <p>Total Wage Budget</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shifts Filter -->
+  <div class="filter-section">
+    <h3><i class="fas fa-filter"></i> Filter Shifts</h3>
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="open">Open</button>
+      <button class="filter-btn" data-filter="filled">Filled</button>
+      <button class="filter-btn" data-filter="cancelled">Cancelled</button>
+      <button class="filter-btn" data-filter="past">Past</button>
+      <button class="filter-btn" data-filter="upcoming">Upcoming</button>
+    </div>
+  </div>
+
+  <!-- Shifts Table -->
+  <div class="shifts-table-container">
+    {% if shifts %}
+    <table class="shifts-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Time</th>
+          <th>Duration</th>
+          <th>Workers</th>
+          <th>Wage</th>
+          <th>Status</th>
+          <th>Bookings</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for shift in shifts %} {% set shift_datetime =
+        shift.date.strftime('%Y-%m-%d') ~ ' ' ~
+        shift.start_time.strftime('%H:%M') %} {% set is_past = shift.date <
+        date.today() or (shift.date == date.today() and
+        shift.start_time.strftime('%H:%M') < now.strftime('%H:%M')) %}
+        <tr
+          class="shift-row {{ 'past' if is_past else 'upcoming' }} {{ shift.status }}"
+        >
+          <td>
+            <strong>{{ shift.date.strftime('%a, %b %d') }}</strong>
+            {% if shift.date == date.today() %}
+            <span class="badge badge-info">Today</span>
+            {% elif shift.date == date.today() + timedelta(days=1) %}
+            <span class="badge badge-warning">Tomorrow</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ shift.start_time.strftime('%I:%M %p') }} - {{
+            shift.end_time.strftime('%I:%M %p') }}
+          </td>
+          <td>
+            {% set duration = (shift.end_time.hour * 60 + shift.end_time.minute)
+            - (shift.start_time.hour * 60 + shift.start_time.minute) %} {{
+            duration // 60 }}h {{ duration % 60 }}m
+          </td>
+          <td>
+            <div class="workers-progress">
+              <span class="progress-text"
+                >{{ shift.workers_booked }}/{{ shift.workers_needed }}</span
+              >
+              <div class="progress-bar">
+                <div
+                  class="progress-fill"
+                  style="width: {{ (shift.workers_booked / shift.workers_needed * 100)|round|int }}%"
+                ></div>
+              </div>
+            </div>
+          </td>
+          <td>${{ "%.2f"|format(shift.wage) }}/hr</td>
+          <td>
+            <span class="status-badge status-{{ shift.status }}">
+              {{ shift.status|title }}
+            </span>
+          </td>
+          <td>
+            {% if shift.bookings %}
+            <div class="bookings-list">
+              {% for booking in shift.bookings[:3] %} {% if booking.status ==
+              'confirmed' %}
+              <span class="booking-tag" title="{{ booking.worker.name }}">
+                {{ booking.worker.name[:1] }}
+              </span>
+              {% endif %} {% endfor %} {% if shift.bookings|length > 3 %}
+              <span class="booking-tag more"
+                >+{{ shift.bookings|length - 3 }}</span
+              >
+              {% endif %}
+            </div>
+            {% else %}
+            <span class="no-bookings">No bookings</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="shift-actions">
+              <button
+                class="btn btn-small btn-outline"
+                onclick="viewShiftDetails({{ shift.id }})"
+              >
+                <i class="fas fa-eye"></i>
+              </button>
+              {% if shift.status == 'open' and not is_past %}
+              <form
+                action="{{ url_for('cancel_shift', shift_id=shift.id) }}"
+                method="POST"
+                class="inline-form"
+              >
+                <button
+                  type="submit"
+                  class="btn btn-small btn-warning"
+                  onclick="return confirm('Are you sure you want to cancel this shift?')"
+                >
+                  <i class="fas fa-times"></i>
+                </button>
+              </form>
+              {% endif %} {% if is_past %}
+              <span class="text-muted">Completed</span>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-calendar-plus"></i>
+      <h3>No Shifts Posted Yet</h3>
+      <p>
+        You haven't posted any shifts yet. Create your first shift to get
+        started.
+      </p>
+      <a href="{{ url_for('post_shift') }}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Post Your First Shift
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Shift Details Modal (Hidden by default) -->
+  <div id="shiftDetailsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Shift Details</h3>
+        <button class="close-modal" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="shiftDetailsContent">
+        <!-- Content will be loaded here dynamically -->
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // Initialize filter buttons
+    const filterButtons = document.querySelectorAll(".filter-btn");
+    filterButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        // Remove active class from all buttons
+        filterButtons.forEach((btn) => btn.classList.remove("active"));
+        // Add active class to clicked button
+        this.classList.add("active");
+
+        // Filter rows
+        const filter = this.dataset.filter;
+        filterShifts(filter);
+      });
+    });
+
+    // Initialize shift details functionality
+    initShiftDetails();
+  });
+
+  function filterShifts(filter) {
+    const rows = document.querySelectorAll(".shift-row");
+
+    rows.forEach((row) => {
+      let show = true;
+
+      switch (filter) {
+        case "open":
+          show = row.classList.contains("open");
+          break;
+        case "filled":
+          show = row.classList.contains("filled");
+          break;
+        case "cancelled":
+          show = row.classList.contains("cancelled");
+          break;
+        case "past":
+          show = row.classList.contains("past");
+          break;
+        case "upcoming":
+          show = row.classList.contains("upcoming");
+          break;
+        // 'all' shows everything
+      }
+
+      row.style.display = show ? "" : "none";
+    });
+  }
+
+  function viewShiftDetails(shiftId) {
+    // In a real implementation, this would fetch shift details from the server
+    // For now, we'll show a placeholder
+    const modal = document.getElementById("shiftDetailsModal");
+    const content = document.getElementById("shiftDetailsContent");
+
+    content.innerHTML = `
+            <div class="shift-details-modal">
+                <div class="detail-section">
+                    <h4>Shift Information</h4>
+                    <p><strong>Date:</strong> Loading...</p>
+                    <p><strong>Time:</strong> Loading...</p>
+                    <p><strong>Duration:</strong> Loading...</p>
+                    <p><strong>Wage:</strong> Loading...</p>
+                    <p><strong>Status:</strong> Loading...</p>
+                </div>
+                <div class="detail-section">
+                    <h4>Workers Booked</h4>
+                    <div class="workers-list">
+                        <p>Loading workers...</p>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-primary" onclick="closeModal()">Close</button>
+                </div>
+            </div>
+        `;
+
+    modal.style.display = "block";
+
+    // Simulate loading data
+    setTimeout(() => {
+      content.innerHTML = `
+                <div class="shift-details-modal">
+                    <div class="detail-section">
+                        <h4>Shift Information</h4>
+                        <p><strong>Shift ID:</strong> ${shiftId}</p>
+                        <p><strong>Date:</strong> January 17, 2024</p>
+                        <p><strong>Time:</strong> 6:00 AM - 10:00 AM</p>
+                        <p><strong>Duration:</strong> 4 hours</p>
+                        <p><strong>Wage:</strong> $18.50/hour</p>
+                        <p><strong>Status:</strong> <span class="status-badge status-open">Open</span></p>
+                        <p><strong>Workers:</strong> 1/2 booked</p>
+                    </div>
+                    <div class="detail-section">
+                        <h4>Workers Booked</h4>
+                        <div class="workers-list">
+                            <div class="worker-item">
+                                <div class="worker-avatar">JS</div>
+                                <div class="worker-info">
+                                    <strong>John Smith</strong>
+                                    <small>Confirmed • Booked 2 days ago</small>
+                                </div>
+                            </div>
+                            <div class="worker-item available">
+                                <div class="worker-avatar">+</div>
+                                <div class="worker-info">
+                                    <strong>Available Spot</strong>
+                                    <small>1 position available</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="detail-section">
+                        <h4>Shift Actions</h4>
+                        <div class="action-buttons">
+                            <button class="btn btn-warning" onclick="cancelShift(${shiftId})">
+                                <i class="fas fa-times"></i> Cancel Shift
+                            </button>
+                            <button class="btn btn-outline" onclick="editShift(${shiftId})">
+                                <i class="fas fa-edit"></i> Edit Shift
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button class="btn btn-primary" onclick="closeModal()">Close</button>
+                    </div>
+                </div>
+            `;
+    }, 500);
+  }
+
+  function closeModal() {
+    document.getElementById("shiftDetailsModal").style.display = "none";
+  }
+
+  function initShiftDetails() {
+    // Close modal when clicking outside
+    window.onclick = function (event) {
+      const modal = document.getElementById("shiftDetailsModal");
+      if (event.target == modal) {
+        closeModal();
+      }
+    };
+  }
+
+  function cancelShift(shiftId) {
+    if (
+      confirm(
+        "Are you sure you want to cancel this shift? All bookings will be cancelled."
+      )
+    ) {
+      alert(
+        `Shift ${shiftId} cancelled (in a real app, this would make an API call)`
+      );
+      closeModal();
+      // Reload the page to reflect changes
+      location.reload();
+    }
+  }
+
+  function editShift(shiftId) {
+    alert(`Edit shift ${shiftId} - This would open an edit form`);
+    closeModal();
+  }
+</script>
+
+<style>
+  .shifts-management {
+    margin: 30px 0;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 15px;
+    margin-top: 15px;
+  }
+
+  .stats-overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+
+  .stat-card {
+    background-color: white;
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    transition: var(--transition);
+  }
+
+  .stat-card:hover {
+    transform: translateY(-5px);
+  }
+
+  .stat-icon {
+    width: 50px;
+    height: 50px;
+    background-color: rgba(139, 69, 19, 0.1);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stat-icon i {
+    font-size: 1.5rem;
+    color: var(--primary-color);
+  }
+
+  .stat-content h3 {
+    font-size: 1.8rem;
+    margin-bottom: 5px;
+    color: var(--primary-color);
+  }
+
+  .stat-content p {
+    color: var(--gray-color);
+    font-size: 0.9rem;
+  }
+
+  .filter-section {
+    background-color: white;
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+
+  .filter-section h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+  }
+
+  .filters {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .filter-btn {
+    padding: 8px 16px;
+    background-color: #f8f9fa;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: var(--transition);
+  }
+
+  .filter-btn:hover {
+    background-color: #e9ecef;
+  }
+
+  .filter-btn.active {
+    background-color: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+  }
+
+  .shifts-table-container {
+    background-color: white;
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    overflow-x: auto;
+  }
+
+  .shifts-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .shifts-table th {
+    background-color: #f8f9fa;
+    padding: 15px;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 2px solid var(--border-color);
+    color: var(--dark-color);
+  }
+
+  .shifts-table td {
+    padding: 15px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .shifts-table tr:hover {
+    background-color: #f8f9fa;
+  }
+
+  .workers-progress {
+    min-width: 100px;
+  }
+
+  .progress-text {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+  }
+
+  .progress-bar {
+    height: 8px;
+    background-color: #e9ecef;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background-color: var(--success-color);
+    border-radius: 4px;
+  }
+
+  .status-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  .status-open {
+    background-color: rgba(40, 167, 69, 0.1);
+    color: var(--success-color);
+  }
+
+  .status-filled {
+    background-color: rgba(255, 193, 7, 0.1);
+    color: var(--warning-color);
+  }
+
+  .status-cancelled {
+    background-color: rgba(220, 53, 69, 0.1);
+    color: var(--danger-color);
+  }
+
+  .bookings-list {
+    display: flex;
+    gap: 5px;
+  }
+
+  .booking-tag {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background-color: var(--primary-color);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: help;
+  }
+
+  .booking-tag.more {
+    background-color: var(--gray-color);
+  }
+
+  .no-bookings {
+    color: var(--gray-color);
+    font-style: italic;
+    font-size: 0.9rem;
+  }
+
+  .shift-actions {
+    display: flex;
+    gap: 5px;
+  }
+
+  .inline-form {
+    display: inline;
+  }
+
+  .text-muted {
+    color: var(--gray-color);
+    font-size: 0.9rem;
+  }
+
+  /* Modal Styles */
+  .modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+  }
+
+  .modal-content {
+    background-color: white;
+    margin: 5% auto;
+    padding: 0;
+    width: 80%;
+    max-width: 600px;
+    border-radius: var(--radius);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    animation: modalSlideIn 0.3s ease-out;
+  }
+
+  @keyframes modalSlideIn {
+    from {
+      transform: translateY(-50px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  .modal-header {
+    padding: 20px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header h3 {
+    margin: 0;
+    color: var(--primary-color);
+  }
+
+  .close-modal {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: var(--gray-color);
+  }
+
+  .close-modal:hover {
+    color: var(--dark-color);
+  }
+
+  .modal-body {
+    padding: 20px;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+
+  .shift-details-modal {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .detail-section {
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .detail-section:last-child {
+    border-bottom: none;
+  }
+
+  .detail-section h4 {
+    color: var(--primary-color);
+    margin-bottom: 15px;
+  }
+
+  .workers-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .worker-item {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 10px;
+    background-color: #f8f9fa;
+    border-radius: var(--radius);
+  }
+
+  .worker-item.available {
+    background-color: rgba(40, 167, 69, 0.1);
+    border: 1px dashed var(--success-color);
+  }
+
+  .worker-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: var(--primary-color);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+  }
+
+  .worker-item.available .worker-avatar {
+    background-color: var(--success-color);
+  }
+
+  .worker-info small {
+    color: var(--gray-color);
+    font-size: 0.85rem;
+  }
+
+  .action-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  @media (max-width: 768px) {
+    .shifts-table {
+      font-size: 0.9rem;
+    }
+
+    .shifts-table th,
+    .shifts-table td {
+      padding: 10px;
+    }
+
+    .modal-content {
+      width: 95%;
+      margin: 10% auto;
+    }
+  }
+</style>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "base.html" %} {% block title %}Login - Bakery Coordination System{%
+endblock %} {% block content %}
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="auth-header">
+      <h1><i class="fas fa-sign-in-alt"></i> Login</h1>
+      <p>Access your dashboard</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('login') }}">
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          required
+          placeholder="Enter your email"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          required
+          placeholder="Enter your password"
+        />
+      </div>
+
+      <div class="form-group">
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fas fa-sign-in-alt"></i> Login
+        </button>
+      </div>
+
+      <div class="auth-footer">
+        <p>
+          Don't have an account?
+          <a href="{{ url_for('register') }}">Register as a worker</a>
+        </p>
+        <p>Are you bakery staff? Contact admin for credentials</p>
+      </div>
+    </form>
+  </div>
+
+  <div class="auth-info">
+    <h3><i class="fas fa-users"></i> Different User Roles</h3>
+
+    <div class="role-card">
+      <h4><i class="fas fa-user-tie"></i> Admin</h4>
+      <p>System administrators with full access</p>
+    </div>
+
+    <div class="role-card">
+      <h4><i class="fas fa-utensils"></i> Bakery Personnel</h4>
+      <p>Post shifts and request supplies</p>
+    </div>
+
+    <div class="role-card">
+      <h4><i class="fas fa-user-clock"></i> Temporary Worker</h4>
+      <p>Book and manage shifts</p>
+    </div>
+
+    <div class="role-card">
+      <h4><i class="fas fa-truck"></i> Supply Officer</h4>
+      <p>Manage and fulfill supply requests</p>
+    </div>
+
+    <div class="demo-credentials">
+      <h4><i class="fas fa-vial"></i> Demo Credentials</h4>
+      <p><strong>Worker:</strong> worker@example.com / worker123</p>
+      <p><strong>Bakery:</strong> bakery@example.com / bakery123</p>
+      <p><strong>Supply:</strong> supply@example.com / supply123</p>
+      <p><strong>Admin:</strong> admin@bakery.com / admin123</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

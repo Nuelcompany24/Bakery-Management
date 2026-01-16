@@ -1,0 +1,614 @@
+{% extends "base.html" %} {% block title %}New Supply Request - Bakery
+Coordination System{% endblock %} {% block content %}
+<div class="form-container">
+  <div class="form-card wide">
+    <div class="form-header">
+      <h1><i class="fas fa-box-open"></i> New Supply Request</h1>
+      <p>Request items needed for bakery operations</p>
+    </div>
+
+    <form
+      method="POST"
+      action="{{ url_for('new_supply_request') }}"
+      id="supplyForm"
+    >
+      <div class="form-row">
+        <div class="form-group">
+          <label for="date_needed">Date Needed *</label>
+          <input
+            type="date"
+            id="date_needed"
+            name="date_needed"
+            required
+            min="{{ date.today().isoformat() }}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="priority">Priority *</label>
+          <select id="priority" name="priority" required>
+            <option value="low">Low (Within 1 week)</option>
+            <option value="normal" selected>Normal (Within 3 days)</option>
+            <option value="high">High (Within 24 hours)</option>
+            <option value="urgent">Urgent (ASAP)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Items Required</label>
+        <div class="items-container">
+          <div class="items-table">
+            <div class="table-header">
+              <div class="col-item">Item Name</div>
+              <div class="col-quantity">Quantity</div>
+              <div class="col-unit">Unit</div>
+              <div class="col-actions"></div>
+            </div>
+            <div id="itemsList">
+              <!-- Items will be added here dynamically -->
+            </div>
+          </div>
+
+          <div class="item-form" id="itemForm">
+            <div class="form-row compact">
+              <div class="form-group">
+                <input
+                  type="text"
+                  id="itemName"
+                  placeholder="Item name (e.g., Flour)"
+                  list="commonItems"
+                />
+                <datalist id="commonItems">
+                  <option value="Flour"></option>
+                  <option value="Sugar"></option>
+                  <option value="Eggs"></option>
+                  <option value="Butter"></option>
+                  <option value="Milk"></option>
+                  <option value="Yeast"></option>
+                  <option value="Salt"></option>
+                  <option value="Vanilla Extract"></option>
+                  <option value="Baking Powder"></option>
+                  <option value="Chocolate Chips"></option>
+                  <option value="Packaging Boxes"></option>
+                  <option value="Cake Boxes"></option>
+                  <option value="Pastry Bags"></option>
+                  <option value="Parchment Paper"></option>
+                </datalist>
+              </div>
+              <div class="form-group">
+                <input
+                  type="number"
+                  id="itemQuantity"
+                  placeholder="Quantity"
+                  min="0.1"
+                  step="0.1"
+                />
+              </div>
+              <div class="form-group">
+                <select id="itemUnit">
+                  <option value="kg">kg</option>
+                  <option value="g">g</option>
+                  <option value="lb">lb</option>
+                  <option value="pieces">pieces</option>
+                  <option value="dozen">dozen</option>
+                  <option value="liters">liters</option>
+                  <option value="gallons">gallons</option>
+                  <option value="boxes">boxes</option>
+                  <option value="packages">packages</option>
+                  <option value="rolls">rolls</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <button type="button" id="addItemBtn" class="btn btn-primary">
+                  <i class="fas fa-plus"></i> Add
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <input type="hidden" name="items" id="itemsData" />
+      </div>
+
+      <div class="form-group">
+        <label for="notes">Additional Notes</label>
+        <textarea
+          id="notes"
+          name="notes"
+          rows="3"
+          placeholder="Any special instructions, brand preferences, or delivery instructions..."
+        ></textarea>
+      </div>
+
+      <div class="form-actions">
+        <a href="{{ url_for('bakery_dashboard') }}" class="btn btn-outline">
+          <i class="fas fa-arrow-left"></i> Cancel
+        </a>
+        <button type="submit" class="btn btn-primary">
+          <i class="fas fa-paper-plane"></i> Submit Request
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="form-sidebar">
+    <h3><i class="fas fa-clipboard-check"></i> Request Guidelines</h3>
+
+    <div class="guideline-card">
+      <h4><i class="fas fa-clock"></i> Lead Times</h4>
+      <ul>
+        <li><strong>Normal:</strong> Submit 3 days in advance</li>
+        <li><strong>High Priority:</strong> Submit 24 hours in advance</li>
+        <li><strong>Urgent:</strong> Call supply officer directly</li>
+      </ul>
+    </div>
+
+    <div class="guideline-card">
+      <h4><i class="fas fa-boxes"></i> Common Quantities</h4>
+      <ul>
+        <li><strong>Flour:</strong> 25kg bags</li>
+        <li><strong>Sugar:</strong> 10kg bags</li>
+        <li><strong>Eggs:</strong> 30 dozen cases</li>
+        <li><strong>Butter:</strong> 25lb blocks</li>
+        <li><strong>Packaging:</strong> 100 units/box</li>
+      </ul>
+    </div>
+
+    <div class="guideline-card">
+      <h4><i class="fas fa-exclamation-triangle"></i> Current Stock Alerts</h4>
+      <div class="stock-alerts">
+        <div class="alert-item low">
+          <i class="fas fa-exclamation-circle"></i>
+          <span>Flour: Low (Lasts 2 days)</span>
+        </div>
+        <div class="alert-item medium">
+          <i class="fas fa-info-circle"></i>
+          <span>Sugar: Medium (Lasts 5 days)</span>
+        </div>
+        <div class="alert-item ok">
+          <i class="fas fa-check-circle"></i>
+          <span>Eggs: OK (Lasts 7 days)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="recent-requests">
+      <h4><i class="fas fa-history"></i> Your Recent Requests</h4>
+      {% if current_user.supply_requests %} {% for request in
+      current_user.supply_requests[:3] %}
+      <div class="request-preview">
+        <strong>{{ request.request_number }}</strong>
+        <span class="badge badge-info">{{ request.status|title }}</span>
+        <small>{{ request.items|length }} items</small>
+      </div>
+      {% endfor %} {% else %}
+      <p class="empty-text">No recent requests</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // Set minimum date to today
+    const dateInput = document.getElementById("date_needed");
+    const today = new Date().toISOString().split("T")[0];
+    dateInput.min = today;
+    dateInput.value = today;
+
+    // Items management
+    const itemsList = document.getElementById("itemsList");
+    const itemsData = document.getElementById("itemsData");
+    let items = [];
+
+    function updateItemsData() {
+      itemsData.value = JSON.stringify(items);
+    }
+
+    function renderItems() {
+      itemsList.innerHTML = "";
+
+      if (items.length === 0) {
+        itemsList.innerHTML = `
+                    <div class="empty-items">
+                        <i class="fas fa-box-open"></i>
+                        <p>No items added yet</p>
+                    </div>
+                `;
+        return;
+      }
+
+      items.forEach((item, index) => {
+        const itemRow = document.createElement("div");
+        itemRow.className = "table-row";
+        itemRow.innerHTML = `
+                    <div class="col-item">${item.name}</div>
+                    <div class="col-quantity">${item.quantity}</div>
+                    <div class="col-unit">${item.unit}</div>
+                    <div class="col-actions">
+                        <button type="button" class="btn btn-danger btn-small" onclick="removeItem(${index})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+        itemsList.appendChild(itemRow);
+      });
+
+      updateItemsData();
+    }
+
+    window.removeItem = function (index) {
+      items.splice(index, 1);
+      renderItems();
+    };
+
+    document
+      .getElementById("addItemBtn")
+      .addEventListener("click", function () {
+        const name = document.getElementById("itemName").value.trim();
+        const quantity = parseFloat(
+          document.getElementById("itemQuantity").value
+        );
+        const unit = document.getElementById("itemUnit").value;
+
+        if (!name || !quantity || quantity <= 0) {
+          alert("Please enter valid item name and quantity");
+          return;
+        }
+
+        // Check if item already exists
+        const existingIndex = items.findIndex(
+          (item) =>
+            item.name.toLowerCase() === name.toLowerCase() && item.unit === unit
+        );
+
+        if (existingIndex > -1) {
+          // Update existing item
+          items[existingIndex].quantity += quantity;
+        } else {
+          // Add new item
+          items.push({
+            name: name,
+            quantity: quantity,
+            unit: unit,
+          });
+        }
+
+        // Clear form
+        document.getElementById("itemName").value = "";
+        document.getElementById("itemQuantity").value = "";
+
+        renderItems();
+      });
+
+    // Allow Enter key to add item
+    document
+      .getElementById("itemName")
+      .addEventListener("keypress", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          document.getElementById("addItemBtn").click();
+        }
+      });
+
+    document
+      .getElementById("itemQuantity")
+      .addEventListener("keypress", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          document.getElementById("addItemBtn").click();
+        }
+      });
+
+    // Form validation
+    document
+      .getElementById("supplyForm")
+      .addEventListener("submit", function (e) {
+        if (items.length === 0) {
+          e.preventDefault();
+          alert("Please add at least one item to the request");
+          return false;
+        }
+      });
+
+    // Initial render
+    renderItems();
+  });
+</script>
+
+<style>
+  .form-container {
+    display: grid;
+    grid-template-columns: 1fr 350px;
+    gap: 30px;
+    margin: 30px 0;
+  }
+
+  .form-card {
+    background-color: white;
+    border-radius: 8px;
+    padding: 30px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  }
+
+  .form-card.wide {
+    grid-column: 1 / -1;
+  }
+
+  .form-header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+
+  .form-header h1 {
+    color: #8b4513;
+  }
+
+  .form-group {
+    margin-bottom: 20px;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+  }
+
+  .form-row.compact {
+    gap: 10px;
+    grid-template-columns: 2fr 1fr 1fr auto;
+  }
+
+  label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 500;
+    color: #343a40;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    font-family: "Roboto", sans-serif;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: #8b4513;
+    box-shadow: 0 0 0 3px rgba(139, 69, 19, 0.1);
+  }
+
+  .input-with-symbol {
+    position: relative;
+  }
+
+  .input-symbol {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #6c757d;
+  }
+
+  .input-with-symbol input {
+    padding-left: 30px;
+  }
+
+  .form-note {
+    background-color: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    border-left: 4px solid #17a2b8;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .form-note i {
+    color: #17a2b8;
+    margin-top: 2px;
+  }
+
+  .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 15px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid #dee2e6;
+  }
+
+  .form-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .tip-card,
+  .guideline-card {
+    background-color: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    border-left: 4px solid #ff7f50;
+  }
+
+  .tip-card h4,
+  .guideline-card h4 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    color: #8b4513;
+  }
+
+  .items-container {
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .items-table {
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .table-header,
+  .table-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 60px;
+    gap: 15px;
+    padding: 15px;
+    align-items: center;
+  }
+
+  .table-header {
+    background-color: #f8f9fa;
+    font-weight: 600;
+    border-bottom: 1px solid #dee2e6;
+  }
+
+  .table-row {
+    border-bottom: 1px solid #dee2e6;
+  }
+
+  .table-row:last-child {
+    border-bottom: none;
+  }
+
+  .empty-items {
+    padding: 40px 20px;
+    text-align: center;
+    color: #6c757d;
+  }
+
+  .item-form {
+    padding: 20px;
+    background-color: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+  }
+
+  .upcoming-shifts,
+  .recent-requests {
+    background-color: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  }
+
+  .shift-preview,
+  .request-preview {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #dee2e6;
+  }
+
+  .shift-preview:last-child,
+  .request-preview:last-child {
+    border-bottom: none;
+  }
+
+  .empty-text {
+    color: #6c757d;
+    font-style: italic;
+    text-align: center;
+    padding: 20px 0;
+  }
+
+  .stock-alerts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .alert-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 8px;
+  }
+
+  .alert-item.low {
+    background-color: rgba(220, 53, 69, 0.1);
+    color: #dc3545;
+  }
+
+  .alert-item.medium {
+    background-color: rgba(255, 193, 7, 0.1);
+    color: #ffc107;
+  }
+
+  .alert-item.ok {
+    background-color: rgba(40, 167, 69, 0.1);
+    color: #28a745;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-family: "Poppins", sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.3s ease;
+  }
+
+  .btn-primary {
+    background-color: #8b4513;
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background-color: #a0522d;
+    transform: translateY(-2px);
+  }
+
+  .btn-outline {
+    background-color: transparent;
+    color: #8b4513;
+    border: 2px solid #8b4513;
+  }
+
+  .btn-outline:hover {
+    background-color: #8b4513;
+    color: white;
+  }
+
+  .btn-small {
+    padding: 6px 12px;
+    font-size: 0.9rem;
+  }
+
+  @media (max-width: 768px) {
+    .form-container {
+      grid-template-columns: 1fr;
+    }
+
+    .form-row.compact {
+      grid-template-columns: 1fr;
+    }
+
+    .table-header,
+    .table-row {
+      grid-template-columns: 1fr;
+      gap: 5px;
+    }
+  }
+</style>
+{% endblock %}

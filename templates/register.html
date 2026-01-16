@@ -1,0 +1,173 @@
+{% extends "base.html" %} {% block title %}Register - Bakery Coordination
+System{% endblock %} {% block content %}
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="auth-header">
+      <h1><i class="fas fa-user-plus"></i> Worker Registration</h1>
+      <p>Create your account to start booking shifts</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('register') }}">
+      <div class="form-group">
+        <label for="name">Full Name *</label>
+        <input
+          type="text"
+          id="name"
+          name="name"
+          required
+          placeholder="Enter your full name"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email Address *</label>
+        <input
+          type="email"
+          id="email"
+          name="email"
+          required
+          placeholder="Enter your email"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Phone Number *</label>
+        <input
+          type="tel"
+          id="phone"
+          name="phone"
+          required
+          placeholder="Enter your phone number"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password *</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          required
+          placeholder="Create a password (min. 8 characters)"
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="skills">Skills & Experience</label>
+        <textarea
+          id="skills"
+          name="skills"
+          rows="3"
+          placeholder="E.g., Dough preparation, baking, cake decorating, customer service..."
+        ></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Preferred Availability</label>
+        <div class="availability-grid">
+          <label class="checkbox-label">
+            <input type="checkbox" name="availability" value="morning" />
+            <span>Morning (6AM-12PM)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" name="availability" value="afternoon" />
+            <span>Afternoon (12PM-6PM)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" name="availability" value="evening" />
+            <span>Evening (6PM-12AM)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" name="availability" value="night" />
+            <span>Night (12AM-6AM)</span>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" name="availability" value="weekend" />
+            <span>Weekends</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <button type="submit" class="btn btn-primary btn-block">
+          <i class="fas fa-user-check"></i> Create Account
+        </button>
+      </div>
+
+      <div class="auth-footer">
+        <p>
+          Already have an account?
+          <a href="{{ url_for('login') }}">Login here</a>
+        </p>
+      </div>
+    </form>
+  </div>
+
+  <div class="auth-info">
+    <h3><i class="fas fa-info-circle"></i> Why Register?</h3>
+    <ul class="benefits-list">
+      <li>
+        <i class="fas fa-check-circle"></i> Access to all available shifts
+      </li>
+      <li>
+        <i class="fas fa-check-circle"></i> Flexible scheduling around your
+        availability
+      </li>
+      <li><i class="fas fa-check-circle"></i> Competitive hourly wages</li>
+      <li>
+        <i class="fas fa-check-circle"></i> Easy shift booking and cancellation
+      </li>
+      <li><i class="fas fa-check-circle"></i> View your shift history</li>
+      <li><i class="fas fa-check-circle"></i> Receive shift reminders</li>
+    </ul>
+
+    <div class="qr-section">
+      <h4><i class="fas fa-qrcode"></i> Scan to Register</h4>
+      <div class="qr-placeholder">
+        <div class="qr-code">
+          <!-- In a real app, this would be a generated QR code -->
+          <div class="qr-grid">
+            <div class="qr-cell black"></div>
+            <div class="qr-cell black"></div>
+            <div class="qr-cell black"></div>
+            <div class="qr-cell black"></div>
+            <div class="qr-cell white"></div>
+            <div class="qr-cell white"></div>
+            <div class="qr-cell black"></div>
+            <div class="qr-cell white"></div>
+            <div class="qr-cell black"></div>
+          </div>
+        </div>
+        <p>Scan this QR code with your phone to register on mobile</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // Password strength indicator
+    const passwordInput = document.getElementById("password");
+    const passwordStrength = document.createElement("div");
+    passwordStrength.className = "password-strength";
+    passwordInput.parentNode.appendChild(passwordStrength);
+
+    passwordInput.addEventListener("input", function () {
+      const password = this.value;
+      let strength = 0;
+
+      if (password.length >= 8) strength++;
+      if (/[A-Z]/.test(password)) strength++;
+      if (/[0-9]/.test(password)) strength++;
+      if (/[^A-Za-z0-9]/.test(password)) strength++;
+
+      passwordStrength.innerHTML =
+        "Strength: " + ["Weak", "Fair", "Good", "Strong"][strength - 1] ||
+        "None";
+      passwordStrength.className =
+        "password-strength strength-" +
+          ["weak", "fair", "good", "strong"][strength - 1] || "none";
+    });
+  });
+</script>
+{% endblock %}

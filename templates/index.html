@@ -1,0 +1,143 @@
+{% extends "base.html" %} {% block title %}Welcome - Bakery Coordination
+System{% endblock %} {% block content %}
+<div class="hero">
+  <div class="hero-content">
+    <h1>Flexible Bakery Shifts Available</h1>
+    <p class="subtitle">
+      Join our bakery team when you can. Choose shifts that fit your schedule.
+    </p>
+    <div class="hero-buttons">
+      <a href="{{ url_for('register') }}" class="btn btn-primary btn-large">
+        <i class="fas fa-user-plus"></i> Register as Worker
+      </a>
+      <a href="#shifts" class="btn btn-outline btn-large">
+        <i class="fas fa-calendar-alt"></i> View Available Shifts
+      </a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat">
+        <i class="fas fa-users"></i>
+        <div>
+          <h3>150+</h3>
+          <p>Flexible Workers</p>
+        </div>
+      </div>
+      <div class="stat">
+        <i class="fas fa-clock"></i>
+        <div>
+          <h3>24hr</h3>
+          <p>Advance Booking</p>
+        </div>
+      </div>
+      <div class="stat">
+        <i class="fas fa-dollar-sign"></i>
+        <div>
+          <h3>$18-25/hr</h3>
+          <p>Competitive Wages</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section" id="shifts">
+  <h2>Available Shifts (Next 7 Days)</h2>
+  {% if shifts %}
+  <div class="shifts-grid">
+    {% for shift in shifts %}
+    <div class="shift-card">
+      <div class="shift-header">
+        <h3>{{ shift.date.strftime('%A, %b %d') }}</h3>
+        <span
+          class="badge badge-{{ 'success' if shift.spots_available() > 0 else 'warning' }}"
+        >
+          {{ shift.spots_available() }} spots left
+        </span>
+      </div>
+      <div class="shift-details">
+        <p>
+          <i class="fas fa-clock"></i> {{ shift.start_time.strftime('%I:%M %p')
+          }} - {{ shift.end_time.strftime('%I:%M %p') }}
+        </p>
+        <p>
+          <i class="fas fa-user-friends"></i> {{ shift.workers_needed }} workers
+          needed
+        </p>
+        <p>
+          <i class="fas fa-dollar-sign"></i> ${{ "%.2f"|format(shift.wage)
+          }}/hour
+        </p>
+      </div>
+      <div class="shift-footer">
+        {% if current_user.is_authenticated and current_user.role == 'worker' %}
+        {% if shift.is_bookable() and shift.spots_available() > 0 %}
+        <form
+          action="{{ url_for('book_shift', shift_id=shift.id) }}"
+          method="POST"
+        >
+          <button type="submit" class="btn btn-primary btn-block">
+            Book This Shift
+          </button>
+        </form>
+        {% elif not shift.is_bookable() %}
+        <button class="btn btn-disabled btn-block" disabled>
+          Booking Closed
+        </button>
+        {% else %}
+        <button class="btn btn-disabled btn-block" disabled>
+          Fully Booked
+        </button>
+        {% endif %} {% else %}
+        <a href="{{ url_for('login') }}" class="btn btn-primary btn-block">
+          Login to Book
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i class="fas fa-calendar-times"></i>
+    <h3>No shifts available at the moment</h3>
+    <p>Check back later for new shift opportunities</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="section how-it-works">
+  <h2>How It Works</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="step-number">1</div>
+      <h3>Register</h3>
+      <p>Create your worker profile with skills and availability</p>
+    </div>
+    <div class="step">
+      <div class="step-number">2</div>
+      <h3>Browse Shifts</h3>
+      <p>View available shifts with times and wages</p>
+    </div>
+    <div class="step">
+      <div class="step-number">3</div>
+      <h3>Book & Work</h3>
+      <p>Book shifts 24+ hours in advance and get to work</p>
+    </div>
+    <div class="step">
+      <div class="step-number">4</div>
+      <h3>Get Paid</h3>
+      <p>Receive payment for completed shifts</p>
+    </div>
+  </div>
+</div>
+
+<div class="section cta">
+  <div class="cta-content">
+    <h2>Ready to Start?</h2>
+    <p>Join our flexible bakery workforce today</p>
+    <a href="{{ url_for('register') }}" class="btn btn-primary btn-large">
+      <i class="fas fa-user-plus"></i> Register Now
+    </a>
+  </div>
+</div>
+{% endblock %}

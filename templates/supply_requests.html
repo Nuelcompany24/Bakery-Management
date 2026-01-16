@@ -1,0 +1,852 @@
+{% extends "base.html" %} {% block title %}My Supply Requests - Bakery
+Coordination System{% endblock %} {% block content %}
+<div class="dashboard-header">
+  <h1>My Supply Requests</h1>
+  <div class="header-actions">
+    <a href="{{ url_for('new_supply_request') }}" class="btn btn-primary">
+      <i class="fas fa-plus"></i> New Request
+    </a>
+    <a href="{{ url_for('bakery_dashboard') }}" class="btn btn-outline">
+      <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
+  </div>
+</div>
+
+<div class="supply-requests-management">
+  <!-- Request Statistics -->
+  <div class="stats-overview">
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-clipboard-list"></i>
+      </div>
+      <div class="stat-content">
+        <h3>{{ requests|length }}</h3>
+        <p>Total Requests</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-clock"></i>
+      </div>
+      <div class="stat-content">
+        <h3>
+          {{ requests|selectattr('status', 'equalto', 'pending')|list|length }}
+        </h3>
+        <p>Pending</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-shopping-cart"></i>
+      </div>
+      <div class="stat-content">
+        <h3>
+          {{ requests|selectattr('status', 'equalto', 'ordered')|list|length }}
+        </h3>
+        <p>Ordered</p>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon">
+        <i class="fas fa-check-circle"></i>
+      </div>
+      <div class="stat-content">
+        <h3>
+          {{ requests|selectattr('status', 'equalto', 'fulfilled')|list|length
+          }}
+        </h3>
+        <p>Fulfilled</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter Section -->
+  <div class="filter-section">
+    <h3><i class="fas fa-filter"></i> Filter Requests</h3>
+    <div class="filters">
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="pending">Pending</button>
+      <button class="filter-btn" data-filter="ordered">Ordered</button>
+      <button class="filter-btn" data-filter="fulfilled">Fulfilled</button>
+      <button class="filter-btn" data-filter="cancelled">Cancelled</button>
+      <button class="filter-btn" data-filter="urgent">Urgent</button>
+    </div>
+
+    <div class="search-box">
+      <i class="fas fa-search"></i>
+      <input
+        type="text"
+        id="requestSearch"
+        placeholder="Search by request number or item..."
+      />
+    </div>
+  </div>
+
+  <!-- Requests Table -->
+  <div class="requests-table-container">
+    {% if requests %}
+    <table class="requests-table">
+      <thead>
+        <tr>
+          <th>Request #</th>
+          <th>Date Needed</th>
+          <th>Items</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for request in requests %}
+        <tr
+          class="request-row status-{{ request.status }} priority-{{ request.priority }}"
+        >
+          <td>
+            <strong>{{ request.request_number }}</strong>
+            {% if request.priority == 'urgent' %}
+            <span class="badge badge-danger">URGENT</span>
+            {% endif %}
+          </td>
+          <td>
+            {{ request.date_needed.strftime('%b %d, %Y') }} {% if
+            request.date_needed == date.today() %}
+            <span class="badge badge-warning">Today</span>
+            {% elif request.date_needed < date.today() and request.status !=
+            'fulfilled' %}
+            <span class="badge badge-danger">Overdue</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="items-preview">
+              {% for item in request.items[:2] %}
+              <span class="item-tag"
+                >{{ item.quantity }} {{ item.unit }} {{ item.item_name }}</span
+              >
+              {% endfor %} {% if request.items|length > 2 %}
+              <span class="item-tag more"
+                >+{{ request.items|length - 2 }} more</span
+              >
+              {% endif %} {% if request.items|length == 0 %}
+              <span class="text-muted">No items</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <span class="priority-badge priority-{{ request.priority }}">
+              {{ request.priority|title }}
+            </span>
+          </td>
+          <td>
+            <span class="status-badge status-{{ request.status }}">
+              {{ request.status|title }}
+            </span>
+            {% if request.fulfilled_at %}
+            <small class="fulfilled-date">
+              {{ request.fulfilled_at.strftime('%b %d') }}
+            </small>
+            {% endif %}
+          </td>
+          <td>{{ request.created_at.strftime('%b %d, %Y') }}</td>
+          <td>
+            <div class="request-actions">
+              <button
+                class="btn btn-small btn-outline"
+                onclick="viewRequestDetails({{ request.id }})"
+              >
+                <i class="fas fa-eye"></i>
+              </button>
+              {% if request.status == 'pending' %}
+              <button
+                class="btn btn-small btn-warning"
+                onclick="editRequest({{ request.id }})"
+              >
+                <i class="fas fa-edit"></i>
+              </button>
+              <button
+                class="btn btn-small btn-danger"
+                onclick="cancelRequest({{ request.id }})"
+              >
+                <i class="fas fa-times"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+      <i class="fas fa-box-open"></i>
+      <h3>No Supply Requests Yet</h3>
+      <p>
+        You haven't created any supply requests yet. Create your first request
+        to get started.
+      </p>
+      <a href="{{ url_for('new_supply_request') }}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Create Your First Request
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Request Details Modal -->
+  <div id="requestDetailsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Request Details</h3>
+        <button class="close-modal" onclick="closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="requestDetailsContent">
+        <!-- Content will be loaded here dynamically -->
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    // Initialize filter buttons
+    const filterButtons = document.querySelectorAll(".filter-btn");
+    filterButtons.forEach((button) => {
+      button.addEventListener("click", function () {
+        // Remove active class from all buttons
+        filterButtons.forEach((btn) => btn.classList.remove("active"));
+        // Add active class to clicked button
+        this.classList.add("active");
+
+        // Filter rows
+        const filter = this.dataset.filter;
+        filterRequests(filter);
+      });
+    });
+
+    // Initialize search functionality
+    const searchInput = document.getElementById("requestSearch");
+    searchInput.addEventListener("input", function () {
+      searchRequests(this.value);
+    });
+
+    // Initialize request details functionality
+    initRequestDetails();
+  });
+
+  function filterRequests(filter) {
+    const rows = document.querySelectorAll(".request-row");
+
+    rows.forEach((row) => {
+      let show = true;
+
+      if (filter === "all") {
+        show = true;
+      } else if (filter === "urgent") {
+        show = row.classList.contains("priority-urgent");
+      } else {
+        show = row.classList.contains(`status-${filter}`);
+      }
+
+      row.style.display = show ? "" : "none";
+    });
+  }
+
+  function searchRequests(query) {
+    const rows = document.querySelectorAll(".request-row");
+    const lowerQuery = query.toLowerCase();
+
+    rows.forEach((row) => {
+      const requestNumber = row
+        .querySelector("strong")
+        .textContent.toLowerCase();
+      const items = row
+        .querySelector(".items-preview")
+        .textContent.toLowerCase();
+      const rowText = row.textContent.toLowerCase();
+
+      if (
+        requestNumber.includes(lowerQuery) ||
+        items.includes(lowerQuery) ||
+        rowText.includes(lowerQuery)
+      ) {
+        row.style.display = "";
+      } else {
+        row.style.display = "none";
+      }
+    });
+  }
+
+  function viewRequestDetails(requestId) {
+    // In a real implementation, this would fetch request details from the server
+    const modal = document.getElementById("requestDetailsModal");
+    const content = document.getElementById("requestDetailsContent");
+
+    content.innerHTML = `
+            <div class="request-details-modal">
+                <div class="detail-section">
+                    <h4>Request Information</h4>
+                    <p><strong>Request Number:</strong> Loading...</p>
+                    <p><strong>Date Needed:</strong> Loading...</p>
+                    <p><strong>Priority:</strong> Loading...</p>
+                    <p><strong>Status:</strong> Loading...</p>
+                    <p><strong>Created:</strong> Loading...</p>
+                </div>
+                <div class="detail-section">
+                    <h4>Items Requested</h4>
+                    <div class="items-list">
+                        <p>Loading items...</p>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-primary" onclick="closeModal()">Close</button>
+                </div>
+            </div>
+        `;
+
+    modal.style.display = "block";
+
+    // Simulate loading data
+    setTimeout(() => {
+      content.innerHTML = `
+                <div class="request-details-modal">
+                    <div class="detail-section">
+                        <h4>Request Information</h4>
+                        <p><strong>Request Number:</strong> REQ${requestId}</p>
+                        <p><strong>Date Needed:</strong> January 18, 2024</p>
+                        <p><strong>Priority:</strong> <span class="priority-badge priority-normal">Normal</span></p>
+                        <p><strong>Status:</strong> <span class="status-badge status-pending">Pending</span></p>
+                        <p><strong>Created:</strong> January 15, 2024</p>
+                        <p><strong>Notes:</strong> Need these items for weekend baking.</p>
+                    </div>
+                    <div class="detail-section">
+                        <h4>Items Requested</h4>
+                        <div class="items-list">
+                            <div class="item-detail">
+                                <strong>Flour</strong>
+                                <span>50 kg</span>
+                                <small>All-purpose flour</small>
+                            </div>
+                            <div class="item-detail">
+                                <strong>Sugar</strong>
+                                <span>25 kg</span>
+                                <small>Granulated white sugar</small>
+                            </div>
+                            <div class="item-detail">
+                                <strong>Eggs</strong>
+                                <span>300 pieces</span>
+                                <small>Large eggs, Grade A</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="detail-section">
+                        <h4>Request History</h4>
+                        <div class="timeline">
+                            <div class="timeline-event">
+                                <div class="timeline-dot"></div>
+                                <div class="timeline-content">
+                                    <strong>Request Created</strong>
+                                    <small>January 15, 2024 • You</small>
+                                </div>
+                            </div>
+                            <div class="timeline-event">
+                                <div class="timeline-dot pending"></div>
+                                <div class="timeline-content">
+                                    <strong>Sent to Supply Officer</strong>
+                                    <small>January 15, 2024 • System</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="detail-section">
+                        <h4>Request Actions</h4>
+                        <div class="action-buttons">
+                            <button class="btn btn-warning" onclick="editRequest(${requestId})">
+                                <i class="fas fa-edit"></i> Edit Request
+                            </button>
+                            <button class="btn btn-danger" onclick="cancelRequest(${requestId})">
+                                <i class="fas fa-times"></i> Cancel Request
+                            </button>
+                        </div>
+                    </div>
+                    <div class="modal-actions">
+                        <button class="btn btn-primary" onclick="closeModal()">Close</button>
+                    </div>
+                </div>
+            `;
+    }, 500);
+  }
+
+  function closeModal() {
+    document.getElementById("requestDetailsModal").style.display = "none";
+  }
+
+  function initRequestDetails() {
+    // Close modal when clicking outside
+    window.onclick = function (event) {
+      const modal = document.getElementById("requestDetailsModal");
+      if (event.target == modal) {
+        closeModal();
+      }
+    };
+  }
+
+  function editRequest(requestId) {
+    alert(`Edit request ${requestId} - This would open an edit form`);
+    closeModal();
+  }
+
+  function cancelRequest(requestId) {
+    if (confirm("Are you sure you want to cancel this request?")) {
+      alert(
+        `Request ${requestId} cancelled (in a real app, this would make an API call)`
+      );
+      closeModal();
+      // Reload the page to reflect changes
+      location.reload();
+    }
+  }
+</script>
+
+<style>
+  .supply-requests-management {
+    margin: 30px 0;
+  }
+
+  .stats-overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+  }
+
+  .stat-card {
+    background-color: white;
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    transition: var(--transition);
+  }
+
+  .stat-card:hover {
+    transform: translateY(-5px);
+  }
+
+  .stat-icon {
+    width: 50px;
+    height: 50px;
+    background-color: rgba(139, 69, 19, 0.1);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stat-icon i {
+    font-size: 1.5rem;
+    color: var(--primary-color);
+  }
+
+  .stat-content h3 {
+    font-size: 1.8rem;
+    margin-bottom: 5px;
+    color: var(--primary-color);
+  }
+
+  .stat-content p {
+    color: var(--gray-color);
+    font-size: 0.9rem;
+  }
+
+  .filter-section {
+    background-color: white;
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+
+  .filter-section h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+  }
+
+  .filters {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+  }
+
+  .filter-btn {
+    padding: 8px 16px;
+    background-color: #f8f9fa;
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: var(--transition);
+  }
+
+  .filter-btn:hover {
+    background-color: #e9ecef;
+  }
+
+  .filter-btn.active {
+    background-color: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+  }
+
+  .search-box {
+    position: relative;
+    max-width: 400px;
+  }
+
+  .search-box i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gray-color);
+  }
+
+  .search-box input {
+    width: 100%;
+    padding: 10px 10px 10px 40px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    font-size: 1rem;
+  }
+
+  .search-box input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+  }
+
+  .requests-table-container {
+    background-color: white;
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    overflow-x: auto;
+  }
+
+  .requests-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .requests-table th {
+    background-color: #f8f9fa;
+    padding: 15px;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 2px solid var(--border-color);
+    color: var(--dark-color);
+  }
+
+  .requests-table td {
+    padding: 15px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .requests-table tr:hover {
+    background-color: #f8f9fa;
+  }
+
+  .items-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-width: 300px;
+  }
+
+  .item-tag {
+    padding: 4px 8px;
+    background-color: #f8f9fa;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  .item-tag.more {
+    background-color: var(--primary-color);
+    color: white;
+  }
+
+  .priority-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: inline-block;
+  }
+
+  .priority-low {
+    background-color: rgba(23, 162, 184, 0.1);
+    color: #17a2b8;
+  }
+
+  .priority-normal {
+    background-color: rgba(108, 117, 125, 0.1);
+    color: #6c757d;
+  }
+
+  .priority-high {
+    background-color: rgba(255, 193, 7, 0.1);
+    color: #ffc107;
+  }
+
+  .priority-urgent {
+    background-color: rgba(220, 53, 69, 0.1);
+    color: #dc3545;
+  }
+
+  .status-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: inline-block;
+    margin-right: 5px;
+  }
+
+  .status-pending {
+    background-color: rgba(23, 162, 184, 0.1);
+    color: #17a2b8;
+  }
+
+  .status-ordered {
+    background-color: rgba(255, 193, 7, 0.1);
+    color: #ffc107;
+  }
+
+  .status-fulfilled {
+    background-color: rgba(40, 167, 69, 0.1);
+    color: #28a745;
+  }
+
+  .status-cancelled {
+    background-color: rgba(220, 53, 69, 0.1);
+    color: #dc3545;
+  }
+
+  .fulfilled-date {
+    display: block;
+    color: var(--gray-color);
+    font-size: 0.8rem;
+    margin-top: 5px;
+  }
+
+  .request-actions {
+    display: flex;
+    gap: 5px;
+  }
+
+  .text-muted {
+    color: var(--gray-color);
+    font-style: italic;
+  }
+
+  /* Modal Styles */
+  .modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+  }
+
+  .modal-content {
+    background-color: white;
+    margin: 5% auto;
+    padding: 0;
+    width: 80%;
+    max-width: 700px;
+    border-radius: var(--radius);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    animation: modalSlideIn 0.3s ease-out;
+  }
+
+  @keyframes modalSlideIn {
+    from {
+      transform: translateY(-50px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  .modal-header {
+    padding: 20px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header h3 {
+    margin: 0;
+    color: var(--primary-color);
+  }
+
+  .close-modal {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: var(--gray-color);
+  }
+
+  .close-modal:hover {
+    color: var(--dark-color);
+  }
+
+  .modal-body {
+    padding: 20px;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+
+  .request-details-modal {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .detail-section {
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .detail-section:last-child {
+    border-bottom: none;
+  }
+
+  .detail-section h4 {
+    color: var(--primary-color);
+    margin-bottom: 15px;
+  }
+
+  .items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .item-detail {
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    background-color: #f8f9fa;
+    border-radius: var(--radius);
+    border-left: 4px solid var(--primary-color);
+  }
+
+  .item-detail strong {
+    margin-bottom: 5px;
+  }
+
+  .item-detail span {
+    font-weight: 600;
+    color: var(--primary-color);
+  }
+
+  .item-detail small {
+    color: var(--gray-color);
+    font-size: 0.85rem;
+  }
+
+  .timeline {
+    position: relative;
+    padding-left: 20px;
+  }
+
+  .timeline::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--border-color);
+  }
+
+  .timeline-event {
+    position: relative;
+    margin-bottom: 15px;
+  }
+
+  .timeline-dot {
+    position: absolute;
+    left: -23px;
+    top: 5px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: var(--primary-color);
+  }
+
+  .timeline-dot.pending {
+    background-color: var(--warning-color);
+  }
+
+  .timeline-content {
+    margin-left: 10px;
+  }
+
+  .timeline-content strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .timeline-content small {
+    color: var(--gray-color);
+    font-size: 0.85rem;
+  }
+
+  .action-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 20px;
+    border-top: 1px solid var(--border-color);
+  }
+
+  @media (max-width: 768px) {
+    .requests-table {
+      font-size: 0.9rem;
+    }
+
+    .requests-table th,
+    .requests-table td {
+      padding: 10px;
+    }
+
+    .modal-content {
+      width: 95%;
+      margin: 10% auto;
+    }
+
+    .items-preview {
+      max-width: 200px;
+    }
+  }
+</style>
+{% endblock %}
